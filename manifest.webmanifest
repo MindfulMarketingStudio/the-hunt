@@ -1,0 +1,16 @@
+{
+ "name": "The Hunt",
+ "short_name": "The Hunt",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#E6ECE8",
+ "theme_color": "#14302E",
+ "icons": [
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
