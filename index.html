@@ -326,13 +326,14 @@ const pos=v=>{v=parseFloat(v);return isFinite(v)&&v>0?v:null};
 const day=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d/.test(s)?s.slice(0,10):'';
 const https=u=>typeof u==='string'&&/^https:\/\//.test(u)?u:'';
 const OP='https://optcgapi.com/api/';
+const three=async f=>{const a=await Promise.allSettled(['sets','decks','promos'].map(k=>get(OP+k+f)));if(a.every(x=>x.status==='rejected'))throw Error('down');return a.map(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[])};
 const opCode=t=>{const m=t.toUpperCase().match(/\b(OP|EB|ST|PRB)\s?-?\s?(\d{2})\s?-?\s?(\d{3})\b/);if(m)return m[1]+m[2]+'-'+m[3];const p=t.toUpperCase().match(/\bP\s?-\s?(\d{3})\b/);return p?'P-'+p[1]:''};
 const opCard=x=>({g:'op',id:String(x.card_set_id||''),v:String(x.card_image_id||'')+'|'+String(x.card_name||''),name:String(x.card_name||''),sub:[x.card_set_id,x.rarity,x.set_name].filter(Boolean).join(', '),img:https(x.card_image),amt:pos(x.market_price),cur:'USD',date:day(x.date_scraped),q:(x.card_set_id||'')+' '+String(x.card_name||'').replace(/\((\d{3})\)/,'').replace(/[().]/g,' ').replace(/\s+/g,' ').trim()});
 const F={
  async op(t){const code=opCode(t);let a;
-  if(code)a=await Promise.all(['sets','decks','promos'].map(k=>get(OP+k+'/card/'+code+'/')));
+  if(code)a=await three('/card/'+code+'/');
   else{const alt=/\b(alt|alternate|parallel)\b/i.test(t),skip=/^(alt|alternate|art|parallel|one|piece|cards?|the|english|japanese|d)$/,w=words(t).filter(x=>!skip.test(x));if(!w.length)return{msg:'Type a character or the card number, like Luffy or OP01-120.'};
-   const key=w.slice().sort((x,y)=>y.length-x.length)[0];a=await Promise.all(['sets','decks','promos'].map(k=>get(OP+k+'/filtered/?card_name='+e(key))));
+   const key=w.slice().sort((x,y)=>y.length-x.length)[0];a=await three('/filtered/?card_name='+e(key));
    let l=a.flat().filter(x=>x&&x.card_name);const f=l.filter(x=>{const h=(x.card_name+' '+x.set_name+' '+x.card_set_id+' '+x.rarity).toLowerCase();return w.every(y=>h.includes(y))&&(!alt||/parallel|alternate/.test(h))});a=[f.length?f:l]}
   const seen=new Set(),l=a.flat().filter(x=>x&&x.card_name).map(opCard).filter(c=>!seen.has(c.v)&&seen.add(c.v)).sort((x,y)=>(y.amt||0)-(x.amt||0));return{l,code}},
  async pk(t){const m=t.match(/(\d{1,3})\s*\/\s*(\d{1,3})/),name=t.replace(/\d{1,3}\s*\/\s*\d{1,3}/,'').trim();if(!name)return{msg:'Type the name too, like Charizard 4/102.'};
@@ -365,7 +366,7 @@ async function check(note){const t=$('pq').value.trim().replace(/\s+/g,' ');$('p
  try{const[r]=await Promise.all([F[S.game](t),fx()]);if(my!==tok)return 0;if(r.msg){say(r.msg);return 0}results=r.l;shown=20;
   if(!results.length){say('No match for '+t+'. Check the spelling or number, or open the sales below.');$('pOut').innerHTML=`<ul class="places">${linkRows(t)}</ul>`;return 0}
   say((note||'')+(results.length===1?'1 version found.':results.length+' versions found, dearest first. Match the picture and set.')+(r.more?' '+r.more:''));drawList();return results.length}
- catch(x){if(my!==tok)return 0;say('Couldn\'t reach the price service. Check your connection and try again, or open the sales below.');$('pOut').innerHTML=`<ul class="places">${linkRows(t)}</ul>`;return 0}}
+ catch(x){if(my!==tok)return 0;say(S.game==='op'&&opCode(t)&&navigator.onLine!==false?'No price found for '+opCode(t)+'. Check the number, or open the sales below.':'Couldn\'t reach the price service. Check your connection and try again, or open the sales below.');$('pOut').innerHTML=`<ul class="places">${linkRows(t)}</ul>`;return 0}}
 const pic=(c,big)=>c.img?`<img src="${esc(c.img)}" alt="" loading="lazy" ${big?'class="big-pic"':''}>`:'<span class="nopic" aria-hidden="true"></span>';
 const money=c=>{const a=aud(c);return a!=null?$$(a):c.amt?(c.cur==='EUR'?'€':'US$')+c.amt.toFixed(2):'No price'};
 function drawList(){cur=null;$('pOut').innerHTML='<div class="cards">'+results.slice(0,shown).map((c,i)=>`<button class="cardrow" data-c="${i}">${pic(c)}<span><b>${esc(c.name)}</b><small>${esc(c.sub)}</small></span><strong>${money(c)}</strong></button>`).join('')+'</div>'+(results.length>shown?'<button class="btn" id="moreB" style="margin-top:12px">Show more</button>':'');if($('moreB'))$('moreB').onclick=()=>{shown+=20;drawList()}}
